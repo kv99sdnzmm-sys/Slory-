@@ -164,7 +164,7 @@ async function api(request, env, url, ctx) {
   const db = env.DB, route = url.pathname.slice(5), method = request.method;
   if (method !== "GET" && request.headers.get("origin") !== url.origin) return json({ error: "Origine refusée." }, 403);
   const raw = method === "GET" ? "" : await request.text();
-  if (raw.length > (url.searchParams.get("path")?.startsWith("voice/") ? 600000 : 300000)) return json({ error: "Trop volumineux." }, 413);
+  if (raw.length > (route === "transcribe" ? 900000 : url.searchParams.get("path")?.startsWith("voice/") ? 600000 : 300000)) return json({ error: "Trop volumineux." }, 413);
   let body = {};
   try { body = raw ? JSON.parse(raw) : {}; } catch { return json({ error: "Requête invalide." }, 400); }
   const ip = request.headers.get("cf-connecting-ip") || "local";
@@ -302,13 +302,32 @@ async function api(request, env, url, ctx) {
     const row = await db.prepare("SELECT json FROM docs WHERE path=?").bind(path).first();
     return json({ data: row ? JSON.parse(row.json) : null });
   }
+  if (route === "transcribe" && method === "POST") {
+    const audio = String(body.audio || "");
+    if (audio.length < 100 || !/^[A-Za-z0-9+/]+=*$/.test(audio)) return json({ error: "Son illisible." }, 400);
+    if (await over(db, "stt:" + me.id, Number(env.STT_PER_USER || 500))) return json({ error: "limit" }, 429);
+    if (await over(db, "stt:all", Number(env.STT_TOTAL || 1500))) return json({ error: "limit" }, 429);
+    // « pt-BR » devient « pt » ; quelques codes ont un autre nom pour Whisper.
+    let language = String(body.language || "").split("-")[0].toLowerCase();
+    language = { cmn: "zh", fil: "tl", nb: "no" }[language] || language;
+    const run = extra => env.AI.run("@cf/openai/whisper-large-v3-turbo", { audio, task: "transcribe", vad_filter: true, ...extra });
+    try {
+      let out;
+      try { out = await run(/^[a-z]{2,3}$/.test(language) ? { language } : {}); }
+      catch (e) { if (!language || /neuron|allocation|429/i.test(String(e))) throw e; out = await run({}); }
+      return json({ text: String(out.text || "").trim() });
+    } catch (e) {
+      console.error(e);
+      return json({ error: "ai" }, /neuron|allocation|429/i.test(String(e)) ? 429 : 502);
+    }
+  }
   if (route === "ai" && method === "POST") {
     const prompt = String(body.prompt || "").slice(0, 24000);
     // Plafonds : par personne, puis pour tout le site (protège votre budget).
     if (await over(db, me.id, Number(env.DAILY_PER_USER || 60))) return json({ error: "limit" }, 429);
     if (await over(db, "all", Number(env.DAILY_TOTAL || 1000))) return json({ error: "limit" }, 429);
     try {
-      return json({ text: await think(env, "Tu sers uniquement à l'apprentissage des langues dans l'application SLORY. Refuse tout autre usage. Réponds uniquement avec le JSON demandé.", prompt) });
+      return json({ text: await think(env, "Tu sers uniquement à l'apprentissage des langues et à la traduction dans l'application SLORY. Traduis fidèlement ce qu'on te donne à traduire. Refuse tout autre usage. Réponds uniquement avec le JSON demandé.", prompt) });
     } catch (e) {
       console.error(e);
       // Quota gratuit épuisé ou IA indisponible.

@@ -1,7 +1,7 @@
 // Permet l'installation et un affichage de secours hors connexion (jamais les données).
-const C = "slory-4";
+const C = "slory-5";
 // Tout est mis de côté à l'installation pour que « Sans IA » marche sans connexion.
-const FILES = ["/", "shim.js", "app.js", "emblem.png", "name.png", "logo192.png", "manifest.webmanifest", "confidentialite.html"];
+const FILES = ["/", "voice.js", "shim.js", "app.js", "emblem.png", "name.png", "logo192.png", "manifest.webmanifest", "confidentialite.html"];
 self.addEventListener("install", e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x)))).then(() => clients.claim())));
 self.addEventListener("fetch", e => {

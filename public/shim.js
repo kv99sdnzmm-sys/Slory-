@@ -39,21 +39,7 @@
       poll(); setInterval(poll, 5000);
     },
   });
-  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let rec, onFinal, onPartial, onState;
-  const dictation = Rec && {
-    active: () => !!rec,
-    onFinal: f => ((onFinal = f), () => {}), onPartial: f => ((onPartial = f), () => {}), onState: f => ((onState = f), () => {}),
-    async start({ language } = {}) {
-      rec = new Rec(); rec.lang = language || ""; rec.interimResults = true; rec.continuous = true;
-      let reason = "stopped";
-      rec.onresult = e => { let live = ""; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; e.results[i].isFinal ? onFinal?.({ text: t.trim() }) : (live += t); } if (live) onPartial?.({ text: live }); };
-      rec.onerror = e => (reason = e.error);
-      rec.onend = () => { rec = null; onState?.({ state: "idle", reason }); };
-      rec.start(); onState?.({ state: "listening" });
-    },
-    async stop() { rec?.stop(); },
-  };
+  const dictation = window.SLORY_VOICE;
   const downloads = { async save({ filename, data }) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data])); a.download = filename; a.click(); } };
   window.claude = { use: async name => {
     if (name === "sample") { await signedIn; return sample; }
