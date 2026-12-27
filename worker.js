@@ -151,11 +151,38 @@ async function think(env, system, prompt) {
     if (!res.ok) throw new Error("ai " + res.status);
     return ((await res.json()).content || []).map(c => c.text || "").join("");
   }
-  // Sans clé : IA incluse chez Cloudflare (quota gratuit quotidien).
-  const out = await env.AI.run(env.MODEL || "@cf/qwen/qwen3-30b-a3b-fp8", { max_tokens: 1500, messages: [{ role: "system", content: system + " /no_think" }, { role: "user", content: prompt }] });
-  // Selon le modèle, la réponse arrive sous deux formes ; on retire un éventuel raisonnement.
-  const answer = out.response ?? out.choices?.[0]?.message?.content ?? "";
-  return (typeof answer === "string" ? answer : JSON.stringify(answer)).replace(/<think>[\s\S]*?<\/think>/g, "");
+  // Sans clé : IA incluse chez Cloudflare. Si un modèle échoue, on essaie le suivant.
+  const models = [env.MODEL || "@cf/qwen/qwen3-30b-a3b-fp8", "@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-4-scout-17b-16e-instruct"];
+  const failures = [];
+  for (const model of models) {
+    const name = model.split("/").pop();
+    try {
+      const sys = /qwen/.test(model) ? system + " /no_think" : system;
+      const out = await env.AI.run(model, { max_tokens: 1500, messages: [{ role: "system", content: sys }, { role: "user", content: prompt }] });
+      const text = readAnswer(out);
+      if (text) return text;
+      failures.push(name + " : réponse vide ou illisible");
+    } catch (e) {
+      // Quota épuisé : inutile d'essayer les autres.
+      if (QUOTA.test(String(e))) throw e;
+      failures.push(name + " : " + String(e?.message || e).slice(0, 80));
+    }
+  }
+  throw new Error(failures.join(" | "));
+}
+const QUOTA = /neuron|allocation|\b4006\b|\b429\b/i;
+
+// La réponse change de place selon le modèle. Qwen la range parfois dans « reasoning_content ».
+function readAnswer(out) {
+  const message = out?.choices?.[0]?.message;
+  for (let part of [out?.response, message?.content, message?.reasoning_content, message?.reasoning, out?.choices?.[0]?.text]) {
+    if (!part) continue;
+    if (typeof part !== "string") part = JSON.stringify(part);
+    part = part.replace(/<think>[\s\S]*?<\/think>/g, "");
+    const json = part.slice(part.indexOf("{"), part.lastIndexOf("}") + 1);
+    try { JSON.parse(json); return json; } catch {}
+  }
+  return "";
 }
 
 async function api(request, env, url, ctx) {
@@ -331,7 +358,7 @@ async function api(request, env, url, ctx) {
     } catch (e) {
       console.error(e);
       // Quota gratuit épuisé ou IA indisponible.
-      return json({ error: "ai" }, /neuron|allocation|limit|429/i.test(String(e)) ? 429 : 502);
+      return json({ error: "ai", detail: String(e?.message || e).slice(0, 240) }, QUOTA.test(String(e)) ? 429 : 502);
     }
   }
   return json({ error: "Introuvable." }, 404);

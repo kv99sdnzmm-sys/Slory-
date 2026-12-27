@@ -51,7 +51,7 @@ function speak(text,slow){const ss=window.speechSynthesis;if(!ss)return toast("L
   const v=vs.find(v=>v.lang.replace("_","-").toLowerCase()===code.toLowerCase())||vs.find(v=>v.lang.toLowerCase().startsWith(pre));
   if(!pre||(vs.length&&!v))return toast("Ton appareil n'a pas de voix pour cette langue : "+S.cur+".");if(v)u.voice=v;u.lang=code;u.rate=slow?.65:.95;ss.speak(u)}
 function toast(t){const e=h("div",{class:"err",role:"status",style:"position:fixed;left:16px;right:16px;bottom:90px;max-width:520px;margin:auto;z-index:30"},t);document.body.append(e);setTimeout(()=>e.remove(),4500)}
-const aiError=e=>e?.reason==="usage_limit"?"Limite du jour atteinte. Reviens demain.":e?.code==="not_granted"?"L'accès à l'IA a été refusé. Recharge la page pour l'autoriser.":e?.code==="rate_limited"?"Trop de demandes à la suite. Attends un instant.":e?.code==="no_ai"?"L'IA n'est pas disponible ici. Connecte-toi à SLORY.":"La réponse n'a pas pu être obtenue. Réessaie.";
+const aiError=e=>e?.reason==="usage_limit"?"Limite du jour atteinte. Reviens demain.":e?.code==="not_granted"?"L'accès à l'IA a été refusé. Recharge la page pour l'autoriser.":e?.code==="rate_limited"?"Trop de demandes à la suite. Attends un instant.":e?.code==="no_ai"?"L'IA n'est pas disponible ici. Connecte-toi à SLORY.":"La réponse n'a pas pu être obtenue. Réessaie."+(e?.detail?" ("+e.detail+")":"");
 async function ask(input){if(!sample)throw{code:"no_ai"};return sample.json(input,{cache:false})}
 /* bouton micro : dictée dans un champ */
 function micBtn(field){if(!dict)return null;const b=btn("🎙 Parler",async()=>{if(dict.active()){dict.stop();return}

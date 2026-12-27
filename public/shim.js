@@ -3,7 +3,7 @@
   const call = async (path, method = "GET", body) => {
     const r = await fetch("/api/" + path, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(d.error || "Erreur"), { status: r.status });
+    if (!r.ok) throw Object.assign(new Error(d.error || "Erreur"), { status: r.status, detail: d.detail });
     return d;
   };
   const stretch = async (email, password) => {
@@ -19,7 +19,7 @@
     try {
       const { text } = await call("ai", "POST", { prompt });
       return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-    } catch (e) { throw { code: e.status === 429 ? "rate_limited" : "upstream_error", reason: e.status === 429 ? "usage_limit" : undefined }; }
+    } catch (e) { throw { code: e.status === 429 ? "rate_limited" : "upstream_error", reason: e.status === 429 ? "usage_limit" : undefined, detail: e.detail || "erreur " + (e.status || "réseau") }; }
   };
   const doc = path => ({
     get: async () => { const { data } = await call("doc?path=" + encodeURIComponent(path)); return { exists: !!data, data: () => data }; },
