@@ -1,0 +1,22 @@
+name = "slory"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "slory"
+
+[ai]
+binding = "AI"
+
+[vars]
+DAILY_PER_USER = "250"
+DAILY_TOTAL = "600"
+
+# Vérifie toutes les 15 minutes s'il y a des rappels à envoyer.
+[triggers]
+crons = ["*/15 * * * *"]
