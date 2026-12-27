@@ -86,7 +86,7 @@ const SCENES=[
 function slide(i){const[t,x]=SLIDES[i],last=i===SLIDES.length-1;clearTimeout(splashT);const next=()=>last?endIntro():slide(i+1);
   intro.replaceChildren(h("div",{class:"in"},SCENES[i](),h("h1",null,t),h("p",null,x),h("div",{class:"dots","aria-label":`Étape ${i+1} sur ${SLIDES.length}`},SLIDES.map((_,j)=>h("i",{class:j===i?"on":""})))));
   intro.onclick=next;splashT=setTimeout(next,Math.max(3200,1600+x.length*45))}
-function endIntro(){clearTimeout(splashT);intro.onclick=null;intro.hidden=true;S.seen=true;save();render()}
+function endIntro(){try{localStorage.setItem("slory-seen","1")}catch{}clearTimeout(splashT);intro.onclick=null;intro.hidden=true;S.seen=true;save();render()}
 /* ---------- navigation ---------- */
 let view="home",arg=null,busy=false;
 let past=[];
@@ -360,7 +360,7 @@ function reminder(){const [hh,mm]=(document.getElementById("rt").value||"18:00")
   while(freq.includes("BYDAY")&&![1,3,5].includes(d.getDay()))d.setDate(d.getDate()+1);
   const day=d.getFullYear()+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0"),stamp=new Date().toISOString().replace(/[-:]|\.\d+/g,"");
   dl.save({filename:"slory-rappel.ics",data:["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//SLORY//FR","BEGIN:VEVENT","UID:slory-"+Date.now(),"DTSTAMP:"+stamp,`DTSTART:${day}T${hh}${mm}00`,"DURATION:PT15M","RRULE:FREQ="+freq,"SUMMARY:SLORY, un moment pour ta langue","BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:SLORY","TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n")}).catch(()=>{})}
-const INVITE=window.SLORY_INVITE||"https://claude.ai/artifact/88Su8v1uKKtjYSbpV19hfr#cercle";
+const INVITE={toString:()=>window.SLORY_INVITE||""};
 const TOPICS=["Se présenter","Notre journée","Au restaurant","En voyage","Faire les courses","La famille","Cuisiner ensemble","Films et musique","Projets à deux","Mots tendres","Se donner rendez-vous","Demander son chemin","Le travail","Sport et santé","Souvenirs","Gérer un petit désaccord"];
 /* ---------- cercle : un document par membre, écrit par lui seul ---------- */
 let circle=[],circleReady=false,circleErr=null,cdraft="",ctype="msg",cto="",writing=Promise.resolve();
@@ -458,7 +458,7 @@ function liveView(){const pick=(id,label,val,f)=>h("label",null,label,h("select"
     L.out&&h("div",{class:"card fresh"},h("p",{class:"mut"},"À lire à voix haute"),h("p",{class:"big-text",dir:"auto"},L.out.text),h("p",{class:"mut"},L.out.src),h("button",{type:"button",class:"s",onclick:()=>{const v=S.cur;S.cur=L.out.lang;const was=L.on;if(was)liveStop();speak(L.out.text);S.cur=v;paint();if(was)setTimeout(()=>{if(view==="live")liveStart()},1500+L.out.text.length*90)}},"🔊 Faire entendre"))]}
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&L.on){liveStop();paint()}});
 /* ---------- démarrage ---------- */
-if(location.hash==="#cercle"&&S.setup)view="circle";render();showIntro(S.seen);
+if(location.hash==="#cercle"&&S.setup)view="circle";render();showIntro(S.seen||!!localStorage.getItem("slory-seen"));
 (async()=>{const c=window.claude;if(!c?.use)return;
   c.use("sample").then(x=>sample=x);c.use("dictation").then(x=>{dict=x;if(x&&view==="chat")render()});c.use("downloads").then(x=>dl=x);
   const[d,u]=await Promise.all([c.use("db"),c.use("user")]);if(!d||!u)return;const id=await u.id();if(!id)return;

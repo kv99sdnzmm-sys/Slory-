@@ -140,11 +140,13 @@
       remove: async () => { if (!confirm("Supprimer définitivement ton compte et tes données ?")) return; await call("account", "DELETE", {}); localStorage.removeItem("slory-v1"); localStorage.removeItem("slory-user"); location.href = "/"; },
     };
     ready();
-    const s = document.createElement("script"); s.src = "app.js"; document.body.append(s);
+    window.render?.();
   }
   // Serveur injoignable mais déjà connecté sur cet appareil : on ouvre l'entraînement local.
-  const offline = () => { window.SLORY_OFFLINE = true; const s = document.createElement("script"); s.src = "app.js"; document.body.append(s); };
-  addEventListener("DOMContentLoaded", () => start().catch(err => {
+  const offline = () => { window.SLORY_OFFLINE = true; window.render?.(); };
+  // L'application (et son animation) se charge tout de suite, devant l'écran de connexion.
+  const boot = () => new Promise(ok => { const s = document.createElement("script"); s.src = "app.js"; s.onload = s.onerror = ok; document.body.append(s); });
+  addEventListener("DOMContentLoaded", () => boot().then(start).catch(err => {
     const unreachable = !err.status || err.status >= 500 || err.status === 429;
     if (unreachable && localStorage.getItem("slory-user")) offline(); else gate();
   }));
