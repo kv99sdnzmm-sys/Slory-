@@ -150,5 +150,11 @@
     const unreachable = !err.status || err.status >= 500 || err.status === 429;
     if (unreachable && localStorage.getItem("slory-user")) offline(); else gate();
   }));
+  // Pas de zoom : pincement (iPhone ignore la balise), double toucher, Ctrl + molette ou + / -.
+  const stop = e => e.preventDefault();
+  for (const type of ["gesturestart", "gesturechange", "dblclick"]) document.addEventListener(type, stop, { passive: false });
+  document.addEventListener("touchmove", e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  addEventListener("wheel", e => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
+  addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && ["+", "-", "=", "0"].includes(e.key)) e.preventDefault(); });
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 })();
