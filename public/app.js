@@ -436,15 +436,45 @@ function keep(foreign,mineText,lang){if(!foreign||!mineText)return;S.tr=[{p:fore
 let offq="";
 const bare=t=>String(t).normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[’']/g," ");
 function sayIn(lang,text){const v=S.cur;S.cur=lang;speak(text);S.cur=v}
+/* à chaque langue choisie, les phrases utiles sont traduites une fois puis gardées */
+/* phrases courantes de tous les jours, par thème */
+const EVERY={
+"Saluer":"Bonjour.|Bonsoir.|Salut !|Comment ça va ?|Ça va bien, merci.|Et toi ?|Au revoir.|À bientôt.|À demain.|Bonne journée.|Bonne nuit.|Comment tu t'appelles ?|Je m'appelle…|Enchanté.|Je viens de France.|Tu habites où ?",
+"Se comprendre":"Oui.|Non.|Merci beaucoup.|De rien.|S'il vous plaît.|Pardon.|Excusez-moi.|Je ne comprends pas.|Je ne sais pas.|Pouvez-vous répéter ?|Parlez plus lentement, s'il vous plaît.|Parlez-vous français ?|Parlez-vous anglais ?|Comment on dit ça ?|Qu'est-ce que ça veut dire ?|Pouvez-vous l'écrire ?|D'accord.|Pas de problème.|Peut-être.|Bien sûr.",
+"Au quotidien":"Quelle heure est-il ?|On y va ?|Attends-moi.|J'arrive.|Je suis en retard.|Je suis fatigué.|J'ai faim.|J'ai soif.|J'ai chaud.|J'ai froid.|Qu'est-ce que tu fais ?|Tu as bien dormi ?|À quelle heure on se voit ?|Je t'appelle plus tard.|Envoie-moi un message.|Il fait beau aujourd'hui.|Il pleut.|Je reviens tout de suite.|Tu peux m'aider ?|C'est super !",
+"Famille et amis":"Voici ma famille.|Voici ma copine.|Voici mon copain.|Voici mon ami.|Comment va ta famille ?|Tu m'as manqué.|Je t'aime.|Je suis content de te voir.|Félicitations !|Joyeux anniversaire !|Bon courage.|Prends soin de toi.",
+"Manger":"Une table pour deux, s'il vous plaît.|La carte, s'il vous plaît.|Je voudrais de l'eau.|Je voudrais un café.|Je vais prendre ça.|Qu'est-ce que vous conseillez ?|C'est très bon.|Je ne mange pas de viande.|Je ne mange pas de porc.|Je suis allergique à…|C'est épicé ?|Sans sucre, s'il vous plaît.|L'addition, s'il vous plaît.|On peut payer par carte ?|Bon appétit.",
+"Se déplacer":"Où est la gare ?|Où est l'aéroport ?|Où est l'arrêt de bus ?|Je cherche cette adresse.|C'est loin ?|C'est à gauche ou à droite ?|Tout droit.|Un billet, s'il vous plaît.|À quelle heure part le train ?|Arrêtez-vous ici, s'il vous plaît.|Je suis perdu.|Pouvez-vous me montrer sur la carte ?|J'ai une réservation.|Quel est le mot de passe du wifi ?|Où sont les toilettes ?",
+"Achats":"Combien ça coûte ?|C'est trop cher.|Vous pouvez baisser le prix ?|Je regarde seulement.|Je voudrais acheter ça.|Avez-vous une taille plus grande ?|Avez-vous une taille plus petite ?|Où est le distributeur ?|Je peux avoir un reçu ?|Où est le supermarché ?",
+"Santé et urgence":"Au secours !|J'ai besoin d'un médecin.|Appelez la police.|Appelez une ambulance.|Où est l'hôpital ?|Où est la pharmacie ?|J'ai mal ici.|J'ai mal à la tête.|J'ai mal au ventre.|J'ai de la fièvre.|Je suis allergique à ce médicament.|J'ai perdu mon passeport.|On m'a volé mon sac.|Mon téléphone n'a plus de batterie.|Pouvez-vous m'aider, s'il vous plaît ?"};
+const baseFr=()=>[...new Set(Object.values(EVERY).join("|").split("|"))];
+let offcat="";
+let prep={lang:null,busy:false,err:""};
+const ready=lang=>((S.dl||{})[lang]||[]).length>=baseFr().length;
+async function prepare(lang){if(prep.busy||ready(lang)||offline()||lang==="Français")return;prep={lang,busy:true,err:""};paint();
+  try{const fr=baseFr();let got=((S.dl||{})[lang]||[]).slice();
+    while(got.length<fr.length){const have=new Set(got.map(x=>x.m)),part=fr.filter(m=>!have.has(m)).slice(0,20);if(!part.length)break;
+      const r=await ask(`Traduis chaque phrase de "Français" vers "${lang}", à l'oral, avec l'écriture habituelle de cette langue. Garde le même ordre et le même nombre (${part.length}). Phrases : ${JSON.stringify(part)}\nJSON uniquement : {"list":[]}`);
+      if(!Array.isArray(r.list)||r.list.length!==part.length||r.list.some(x=>typeof x!=="string"||!x.trim()))throw new Error("réponse incomplète");
+      got=got.concat(part.map((m,i)=>({p:r.list[i].slice(0,300),m})));S.dl={...(S.dl||{}),[lang]:got};save();paint()}
+    prep.busy=false;toast("Phrases en "+lc(lang)+" gardées sur ce téléphone.")}
+  catch(e){prep.busy=false;prep.err=aiError(e)}paint()}
+function dlState(lang){if(lang==="Français")return null;const n=((S.dl||{})[lang]||[]).length;
+  if(ready(lang))return h("p",{class:"mut",id:"dlok"},"✅ Disponible sans connexion : "+n+" phrases utiles.");
+  if(offline())return h("p",{class:"mut"},"Choisis cette langue une fois avec internet pour enregistrer ses phrases.");
+  if(prep.busy)return h("p",{class:"mut",role:"status"},prep.lang===lang?"⏳ Enregistrement des phrases… "+n+" sur "+baseFr().length:"⏳ Une autre langue s'enregistre, patiente un instant.");
+  if(prep.lang===lang&&prep.err)return h("div",{class:"stack"},h("p",{class:"err"},prep.err),btn("Réessayer",()=>prepare(lang),"s"));
+  setTimeout(()=>{if(view==="live"&&theirLang()===lang)prepare(lang)},600);return null}
 function phraseBook(){const lang=theirLang(),fam=lang.split(" ")[0],per=S.per[lang]||{};
-  const all=[...(S.tr||[]).filter(x=>x.lang.split(" ")[0]===fam),...(per.mine||[]),...(per.phrases||[]).map(x=>({p:x.phrase,m:x.meaning})),...Object.values(PACKS[fam]||{}).flat().map(([p,m])=>({p,m}))];
+  const all=[...((S.dl||{})[lang]||[]),...(S.tr||[]).filter(x=>x.lang.split(" ")[0]===fam),...(per.mine||[]),...(per.phrases||[]).map(x=>({p:x.phrase,m:x.meaning})),...Object.values(PACKS[fam]||{}).flat().map(([p,m])=>({p,m}))];
   const seen=new Set(),list=all.filter(x=>x.p&&x.m&&!seen.has(x.p)&&seen.add(x.p));
   const res=h("div",{class:"stack",id:"offres"});
-  const show=()=>{const words=bare(offq).split(/\s+/).filter(Boolean),found=words.length?list.filter(x=>{const t=bare(x.m+" "+x.p);return words.every(w=>t.includes(w))}):list;
-    res.replaceChildren(...[...(found.length?found.slice(0,12).map(x=>h("div",{class:"card"},h("p",{class:"big-text",dir:"auto"},x.p),h("p",{class:"mut",dir:"auto"},x.m),btn("🔊 Faire entendre",()=>sayIn(lang,x.p),"s"))):[h("p",{class:"mut"},"Aucune phrase gardée ne correspond. Essaie un seul mot, ou utilise l'application Traduction de ton téléphone.")]),found.length>12&&h("p",{class:"mut"},(found.length-12)+" autres : précise ta recherche.")].filter(Boolean))};
+  const chips=h("div",{class:"row more",role:"group","aria-label":"Thèmes"},["",...Object.keys(EVERY)].map(c=>h("button",{"aria-pressed":String(offcat===c),onclick:e=>{offcat=c;[...chips.children].forEach(x=>x.setAttribute("aria-pressed","false"));e.currentTarget.setAttribute("aria-pressed","true");show()}},c||"Tout")));
+  const show=()=>{const words=bare(offq).split(/\s+/).filter(Boolean),inCat=offcat?new Set(EVERY[offcat].split("|")):null,found=list.filter(x=>{const t=bare(x.m+" "+x.p);return(!inCat||inCat.has(x.m))&&words.every(w=>t.includes(w))}),max=offcat?40:12;
+    res.replaceChildren(...[...(found.length?found.slice(0,max).map(x=>h("div",{class:"card"},h("p",{class:"big-text",dir:"auto"},x.p),h("p",{class:"mut",dir:"auto"},x.m),btn("🔊 Faire entendre",()=>sayIn(lang,x.p),"s"))):[h("p",{class:"mut"},"Aucune phrase gardée ne correspond. Essaie un seul mot, ou utilise l'application Traduction de ton téléphone.")]),found.length>max&&h("p",{class:"mut"},(found.length-max)+" autres : choisis un thème ou cherche un mot.")].filter(Boolean))};
   show();
-  return h("div",{class:"card",id:"book"},h("h2",null,"Phrases sans connexion"),h("p",{class:"mut"},"Cherche un mot en français ou en "+lc(lang)+". Ce n'est pas une traduction libre : tu retrouves tes traductions passées, tes phrases"+(PACKS[fam]?" et des phrases toutes prêtes.":". Il n'y a pas encore de phrases toutes prêtes pour cette langue.")),
-    h("input",{id:"offq",type:"search",value:offq,placeholder:"Exemple : gare, addition, merci","aria-label":"Chercher une phrase",oninput:e=>{offq=e.target.value;show()}}),res,
+  return h("div",{class:"card",id:"book"},h("h2",null,"Phrases sans connexion"),h("p",{class:"mut"},"Cherche un mot en français ou en "+lc(lang)+". Ce n'est pas une traduction libre : tu retrouves les phrases utiles, tes traductions passées et tes phrases. Les traductions viennent d'une IA et peuvent contenir des erreurs, surtout pour les langues rares."),dlState(lang),
+    h("input",{id:"offq",type:"search",value:offq,placeholder:"Exemple : gare, addition, merci","aria-label":"Chercher une phrase",oninput:e=>{offq=e.target.value;show()}}),chips,res,
     (S.tr||[]).length>0&&btn("Effacer mes traductions gardées",()=>{S.tr=[];save();render()},"s"))}
 function hear(){ // une écoute continue, relancée tant que l'option reste activée
   off.forEach(f=>f());off=[dict.onPartial(e=>{L.live=e.text;const el=document.getElementById("livenow");if(el)el.textContent=e.text}),dict.onFinal(e=>take(e.text)),dict.onState(e=>{if(e.state!=="idle")return;
