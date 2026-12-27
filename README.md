@@ -4,7 +4,7 @@ Application web installable pour apprendre les langues, avec et sans IA.
 Elle tourne sur l'offre gratuite de Cloudflare. Quand le quota d'IA du jour est épuisé, le côté « Sans IA » reste disponible.
 
 ## Mise en ligne
-Avec ce dépôt public sur GitHub, ouvrir `https://deploy.workers.cloudflare.com/?url=https://github.com/VOTRE_NOM/slory`. Cloudflare crée la base, l'IA et la vérification des rappels.
+Avec ce dépôt public sur GitHub, ouvrir `https://deploy.workers.cloudflare.com/?url=https://github.com/kv99sdnzmm-sys/Slory-`. Cloudflare crée la base, l'IA et la vérification des rappels.
 
 ## Après la mise en ligne
 Dans Cloudflare : Workers & Pages → slory → Settings → Variables and Secrets, ajouter deux entrées de type **Secret** :
